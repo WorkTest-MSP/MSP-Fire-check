@@ -3331,7 +3331,7 @@ useEffect(() => {
             </span>
 
             <strong>
-              {Completed Replacement}
+              {completedReplacement}
             </strong>
           </div>
         </div>
@@ -3821,21 +3821,23 @@ useEffect(() => {
     <div className="page-heading">
       <div>
         <h1>
-          Replacement Verification
+          Completed Replacement
         </h1>
 
         <p>
-          ถังเก่า:{" "}
+          รหัสอ้างอิงเดิม:{" "}
           {replacementItem.code}
         </p>
       </div>
     </div>
 
     <div className="help-box">
-      เมื่อบันทึกสำเร็จ
-      ระบบจะเปลี่ยนถังเก่าเป็น INACTIVE
-      และสร้าง Master ถังใหม่เป็น ACTIVE
-    </div>
+  เมื่อบันทึกสำเร็จ
+  ระบบจะใช้ Code และ QR Code เดิม
+  พร้อมอัปเดตข้อมูลเป็นถังใหม่
+  โดย Status ยังคงเป็น ACTIVE
+  และ Last Result จะเปลี่ยนเป็น PENDING
+</div>
 
     <section className="form-card">
   <label>
@@ -4033,24 +4035,7 @@ useEffect(() => {
         </p>
       )}
     </section>
-<section className="form-card">
-  <label>
-    หมายเหตุการทดแทน
-  </label>
-
-  <textarea
-    value={
-      replacementForm.replacementNote
-    }
-    onChange={(event) =>
-      updateReplacementField(
-        "replacementNote",
-        event.target.value
-      )
-    }
-    placeholder="เช่น ผู้ส่งมอบ เอกสารอ้างอิง หรือรายละเอียดการเปลี่ยนถัง"
-  />
-</section>
+    
     
     <div className="master-form-actions">
       <button
@@ -4376,12 +4361,12 @@ useEffect(() => {
           Replacement
         </option>
 
-        <option value="Verification">
-          Verification
+        <option value="Completed Replacement">
+          Completed Replacement
         </option>
 
-        <option value="Completed">
-          Completed
+        <option value="No Replacement">
+         No Replacement
         </option>
       </select>
     </section>
