@@ -336,10 +336,6 @@ const filteredExpiryItems =
 const weekStart =
   getWeekStart();
 
-const weekStart =
-  getWeekStart();
-
-
 const latestReplacementByCode =
   new Map();
 
@@ -4010,6 +4006,10 @@ useEffect(() => {
                     Replacement
                   </option>
 
+                  <option value="Completed Replacement">
+                    Completed Replacement
+                  </option>
+                  
                   <option value="No Replacement">
                      No Replacement
                   </option>
@@ -4585,10 +4585,6 @@ useEffect(() => {
 
         <option value="Replacement">
           Replacement
-        </option>
-
-        <option value="Completed Replacement">
-          Completed Replacement
         </option>
 
         <option value="No Replacement">
