@@ -165,19 +165,26 @@ export default function App() {
     replacementStatus: "NONE",
   });
   const [replacementItem,setReplacementItem] = useState(null);
-  const [replacementForm,setReplacementForm] = useState({
-    newCode: "",
-    type: "Dry Chemical",
-    size: "",
+  const [
+  replacementForm,
+  setReplacementForm
+] = useState({
+  code: "",
 
-    area: "",
-    location: "",
-    kumi: "",
-    responsible: "",
-    
-    manufactureDate: "",
-    expiryDate: "",
-  });
+  type: "Dry Chemical",
+  size: "",
+
+  area: "",
+  location: "",
+  kumi: "",
+  responsible: "",
+
+  manufactureDate: "",
+  expiryDate: "",
+
+});
+
+
   const [answers, setAnswers] = useState([]);
   const [inspector, setInspector] = useState(
     localStorage.getItem("firecheck70_inspector") || ""
@@ -241,11 +248,11 @@ const replacement =
       "Replacement"
   ).length;
 
-const verification =
+const completedReplacement =
   items.filter(
     (item) =>
       item.replacementStatus ===
-      "Verification"
+      "Completed Replacement"
   ).length;
 
 const expiryItems =
@@ -307,7 +314,6 @@ const filteredExpiryItems =
         "Request Replacement",
         "Procurement",
         "Replacement",
-        "Verification",
       ].includes(
         item.replacementStatus
       );
@@ -319,7 +325,7 @@ const filteredExpiryItems =
     ) {
       return (
         item.replacementStatus ===
-        "Completed"
+        "Completed Replacement"
       );
     }
 
@@ -865,11 +871,23 @@ function mapExtinguisher(row) {
       .trim()
       .toUpperCase(),
 
-    replacementStatus: String(
+    replacementStatus: (() => {
+  const value =
+    String(
       row.ReplacementStatus ??
       row.replacementStatus ??
       "NONE"
-    ).trim(),
+    ).trim();
+
+  if (
+    value === "Verification" ||
+    value === "Completed"
+  ) {
+    return "Completed Replacement";
+  }
+
+  return value;
+})(),
 
     lastResult: String(
       row.LastResult ??
@@ -1535,6 +1553,48 @@ async function changeReplacementStatus(
   }
 }
 
+  function handleReplacementStatusChange(
+  item,
+  newStatus
+) {
+  if (!item) {
+    return;
+  }
+
+  if (
+    newStatus ===
+    "Completed Replacement"
+  ) {
+    openReplacementCompletion(
+      item
+    );
+
+    return;
+  }
+
+  if (
+    newStatus ===
+    "No Replacement"
+  ) {
+    const confirmed =
+      window.confirm(
+        `ยืนยันว่าไม่มีถังมาทดแทน ${item.code} หรือไม่?\n\n` +
+        `ระบบจะเปลี่ยน Status ของถังเป็น INACTIVE`
+      );
+
+    if (!confirmed) {
+      return;
+    }
+  }
+
+  changeReplacementStatus(
+    item,
+    newStatus
+  );
+}
+
+  
+  
   function openReplacementCompletion(item) {
   if (!item) {
     return;
@@ -1543,7 +1603,8 @@ async function changeReplacementStatus(
   setReplacementItem(item);
 
   setReplacementForm({
-    newCode: "",
+    code:
+      item.code || "",
 
     type:
       item.type ||
@@ -1562,14 +1623,16 @@ async function changeReplacementStatus(
       item.kumi || "",
 
     responsible:
-       item.responsible || "",
+      item.responsible || "",
 
     manufactureDate: "",
-
     expiryDate: "",
+
   });
 
-  setPage("replacementComplete");
+  setPage(
+    "replacementComplete"
+  );
 }
 
 function updateReplacementField(
@@ -1586,71 +1649,87 @@ function updateReplacementField(
 
  async function completeReplacement() {
   if (!replacementItem) {
-    alert("ไม่พบข้อมูลถังเก่า");
+    alert(
+      "ไม่พบข้อมูลถังเดิม"
+    );
+
     return;
   }
 
-  const newCode =
-    replacementForm.newCode
+  const code =
+    String(
+      replacementItem.code || ""
+    )
       .trim()
       .toUpperCase();
 
-  if (!newCode) {
-    alert("กรุณากรอกรหัสถังใหม่");
-    return;
-  }
-
-  if (
-    newCode ===
-    replacementItem.code
-  ) {
+  if (!code) {
     alert(
-      "รหัสถังใหม่ต้องไม่ซ้ำกับรหัสถังเก่า"
+      "ไม่พบรหัสอ้างอิงเดิม"
     );
+
     return;
   }
 
   if (
     !replacementForm.type.trim()
   ) {
-    alert("กรุณาเลือกประเภทถังใหม่");
+    alert(
+      "กรุณาเลือกประเภทถังใหม่"
+    );
+
+    return;
+  }
+
+  if (
+    !replacementForm.size.trim()
+  ) {
+    alert(
+      "กรุณากรอกขนาดถังใหม่"
+    );
+
     return;
   }
 
   if (
     !replacementForm.area.trim()
   ) {
-     alert(
-    "กรุณากรอก Area ของถังใหม่");
-  return;
-   }
-   
+    alert(
+      "กรุณากรอก Area"
+    );
+
+    return;
+  }
+
   if (
     !replacementForm.location.trim()
   ) {
     alert(
       "กรุณากรอกตำแหน่งติดตั้ง"
     );
+
     return;
   }
-if (
-  !replacementForm.kumi.trim()
-) {
-  alert(
-    "กรุณาระบุ KUMI ของถังใหม่"
-  );
-  return;
-}
 
-if (
-  !replacementForm.responsible.trim()
-) {
-  alert(
-    "กรุณาระบุผู้รับผิดชอบถังใหม่"
-  );
-  return;
-}
-   
+  if (
+    !replacementForm.kumi.trim()
+  ) {
+    alert(
+      "กรุณาระบุ KUMI"
+    );
+
+    return;
+  }
+
+  if (
+    !replacementForm.responsible.trim()
+  ) {
+    alert(
+      "กรุณาระบุผู้รับผิดชอบ"
+    );
+
+    return;
+  }
 
   if (
     !replacementForm.manufactureDate
@@ -1658,6 +1737,7 @@ if (
     alert(
       "กรุณาระบุวันที่ผลิตถังใหม่"
     );
+
     return;
   }
 
@@ -1667,6 +1747,7 @@ if (
     alert(
       "กรุณาระบุวันหมดอายุถังใหม่"
     );
+
     return;
   }
 
@@ -1681,20 +1762,40 @@ if (
     );
 
   if (
+    Number.isNaN(
+      manufactureDate.getTime()
+    ) ||
+    Number.isNaN(
+      expiryDate.getTime()
+    )
+  ) {
+    alert(
+      "รูปแบบวันที่ผลิตหรือวันหมดอายุไม่ถูกต้อง"
+    );
+
+    return;
+  }
+
+  if (
     expiryDate <= manufactureDate
   ) {
     alert(
       "วันหมดอายุต้องอยู่หลังวันที่ผลิต"
     );
+
     return;
   }
 
   const confirmed =
     window.confirm(
-      `ยืนยันการเปลี่ยนถังดับเพลิง?\n\n` +
-      `ถังเก่า: ${replacementItem.code}\n` +
-      `ถังใหม่: ${newCode}\n\n` +
-      `หลังยืนยัน ถังเก่าจะเปลี่ยนเป็น INACTIVE และระบบจะสร้าง Master ถังใหม่`
+      `ยืนยัน Completed Replacement?\n\n` +
+      `รหัสอ้างอิงเดิม: ${code}\n` +
+      `Type ถังใหม่: ${replacementForm.type.trim()}\n` +
+      `Size: ${replacementForm.size.trim()}\n` +
+      `Location: ${replacementForm.location.trim()}\n\n` +
+      `ระบบจะใช้ Code และ QR Code เดิม\n` +
+      `Status จะยังคงเป็น ACTIVE\n` +
+      `Last Result จะเปลี่ยนเป็น PENDING`
     );
 
   if (!confirmed) {
@@ -1704,7 +1805,7 @@ if (
   setSaving(true);
 
   setSyncMessage(
-    "กำลังบันทึก Replacement..."
+    "กำลังบันทึก Completed Replacement..."
   );
 
   try {
@@ -1719,42 +1820,51 @@ if (
               "text/plain;charset=utf-8",
           },
 
-          body: JSON.stringify({
-            action:
-              "completeReplacement",
+          body:
+            JSON.stringify({
+              action:
+                "completeReplacement",
 
-            oldCode:
-              replacementItem.code,
+              code,
 
-            newCode,
+              type:
+                replacementForm
+                  .type
+                  .trim(),
 
-            type:
-              replacementForm.type,
+              size:
+                replacementForm
+                  .size
+                  .trim(),
 
-            size:
-              replacementForm.size,
+              area:
+                replacementForm
+                  .area
+                  .trim(),
 
-            area:
-              replacementForm.area.trim(),
+              location:
+                replacementForm
+                  .location
+                  .trim(),
 
-            location:
-              replacementForm.location,
+              kumi:
+                replacementForm
+                  .kumi
+                  .trim(),
 
-            kumi:
-               replacementForm.kumi.trim(),
+              responsible:
+                replacementForm
+                  .responsible
+                  .trim(),
 
-            responsible:
-               replacementForm.responsible.trim(),
-            
+              manufactureDate:
+                replacementForm
+                  .manufactureDate,
 
-            manufactureDate:
-              replacementForm
-                .manufactureDate,
-
-            expiryDate:
-              replacementForm
-                .expiryDate,
-          }),
+              expiryDate:
+                replacementForm
+                  .expiryDate,
+            }),
         }
       );
 
@@ -1770,39 +1880,63 @@ if (
     if (!data.success) {
       throw new Error(
         data.message ||
-        "Replacement failed"
+        "Completed Replacement failed"
       );
     }
 
     await loadOnlineData();
 
     setSyncMessage(
-      `Replacement ${replacementItem.code} → ${newCode} เรียบร้อย`
+      `Completed Replacement ${code} เรียบร้อย`
     );
 
     alert(
-      `Replacement เรียบร้อย\n\n` +
-      `ถังเก่า: ${replacementItem.code} → INACTIVE\n` +
-      `ถังใหม่: ${newCode} → ACTIVE`
+      `Completed Replacement เรียบร้อย\n\n` +
+      `Code และ QR Code เดิม: ${code}\n` +
+      `Status: ACTIVE\n` +
+      `Replacement Status: Completed Replacement\n` +
+      `Last Result: PENDING`
     );
 
-    setReplacementItem(null);
+    setReplacementItem(
+      null
+    );
 
-    setPage("expiry");
+    setReplacementForm({
+      code: "",
+
+      type: "Dry Chemical",
+      size: "",
+
+      area: "",
+      location: "",
+      kumi: "",
+      responsible: "",
+
+      manufactureDate: "",
+      expiryDate: "",
+
+    });
+
+    setPage(
+      "expiry"
+    );
+
   } catch (error) {
     console.error(
-      "Replacement completion error:",
+      "Completed Replacement error:",
       error
     );
 
     setSyncMessage(
-      "บันทึก Replacement ไม่สำเร็จ"
+      "บันทึก Completed Replacement ไม่สำเร็จ"
     );
 
     alert(
       error.message ||
-      "ไม่สามารถ Complete Replacement ได้"
+      "ไม่สามารถบันทึก Completed Replacement ได้"
     );
+
   } finally {
     setSaving(false);
   }
@@ -3193,11 +3327,11 @@ useEffect(() => {
 
           <div>
             <span>
-              Verification
+             Completed Replacement
             </span>
 
             <strong>
-              {verification}
+              {Completed Replacement}
             </strong>
           </div>
         </div>
@@ -3630,7 +3764,7 @@ useEffect(() => {
                   }
                   disabled={saving}
                   onChange={(event) =>
-                    changeReplacementStatus(
+                    handleReplacementStatusChange(
                       item,
                       event.target.value
                     )
@@ -3652,26 +3786,16 @@ useEffect(() => {
                     Replacement
                   </option>
 
-                  <option value="Verification">
-                    Verification
+                  <option value="Completed Replacement">
+                    Completed Replacement
                   </option>
 
-                  <option value="Completed">
-                    Completed
+                  <option value="No Replacement">
+                     No Replacement
                   </option>
+                  
                 </select>
-    
-                {item.replacementStatus === "Verification" && (
-                   <button
-                      className="replacement-complete-button"
-                      onClick={() =>
-                      openReplacementCompletion(item)
-                  }
-                      disabled={saving}
-                   >
-                      Complete Replacement
-                 </button>
-                 )}
+                
               </div>
             );
           }
@@ -3714,36 +3838,20 @@ useEffect(() => {
     </div>
 
     <section className="form-card">
-      <label>
-        รหัสถังเก่า
-      </label>
+  <label>
+    รหัสอ้างอิงเดิม
+  </label>
 
-      <input
-        value={replacementItem.code}
-        disabled
-      />
-    </section>
+  <input
+    value={replacementForm.code}
+    disabled
+  />
 
-    <section className="form-card">
-      <label>
-        รหัสถังใหม่
-      </label>
-
-      <input
-        value={
-          replacementForm.newCode
-        }
-        onChange={(event) =>
-          updateReplacementField(
-            "newCode",
-            event.target.value
-              .trimStart()
-              .toUpperCase()
-          )
-        }
-        placeholder="เช่น FEG-101"
-      />
-    </section>
+  <p className="field-help">
+    ระบบจะใช้ Code และ QR Code เดิม
+    สำหรับถังใหม่ที่นำมาทดแทน
+  </p>
+</section>
 
     <section className="form-card">
       <label>
@@ -3782,7 +3890,6 @@ useEffect(() => {
     <section className="form-card">
       <label>
         Size *
-      
       </label>
 
       <input
@@ -3926,7 +4033,25 @@ useEffect(() => {
         </p>
       )}
     </section>
+<section className="form-card">
+  <label>
+    หมายเหตุการทดแทน
+  </label>
 
+  <textarea
+    value={
+      replacementForm.replacementNote
+    }
+    onChange={(event) =>
+      updateReplacementField(
+        "replacementNote",
+        event.target.value
+      )
+    }
+    placeholder="เช่น ผู้ส่งมอบ เอกสารอ้างอิง หรือรายละเอียดการเปลี่ยนถัง"
+  />
+</section>
+    
     <div className="master-form-actions">
       <button
         className="secondary-button"
