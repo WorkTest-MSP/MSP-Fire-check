@@ -121,6 +121,7 @@ function StatCard({ title, value, type, icon: Icon }) {
 export default function App() {
   const [items, setItems] = useState([]);
   const [logs, setLogs] = useState([]);
+  const [replacementHistory,setReplacementHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [syncMessage, setSyncMessage] = useState ("กำลังโหลดข้อมูล...");
@@ -335,17 +336,113 @@ const filteredExpiryItems =
 const weekStart =
   getWeekStart();
 
+const weekStart =
+  getWeekStart();
+
+
+const latestReplacementByCode =
+  new Map();
+
+
+replacementHistory.forEach(
+  (record) => {
+    const code =
+      String(
+        record.code || ""
+      )
+        .trim()
+        .toUpperCase();
+
+    if (
+      !code ||
+      !record.replacedAt
+    ) {
+      return;
+    }
+
+    const replacedTime =
+      new Date(
+        record.replacedAt
+      ).getTime();
+
+    if (
+      Number.isNaN(
+        replacedTime
+      )
+    ) {
+      return;
+    }
+
+    const previousTime =
+      latestReplacementByCode.get(
+        code
+      );
+
+    if (
+      previousTime === undefined ||
+      replacedTime >
+        previousTime
+    ) {
+      latestReplacementByCode.set(
+        code,
+        replacedTime
+      );
+    }
+  }
+);
+
+
 const weeklyLogs =
   logs.filter((log) => {
-    if (!log.inspectedAt) {
+    if (
+      !log.inspectedAt
+    ) {
       return false;
     }
 
+    const inspectedTime =
+      new Date(
+        log.inspectedAt
+      ).getTime();
+
+    if (
+      Number.isNaN(
+        inspectedTime
+      )
+    ) {
+      return false;
+    }
+
+    const code =
+      String(
+        log.extinguisherCode || ""
+      )
+        .trim()
+        .toUpperCase();
+
+    if (!code) {
+      return false;
+    }
+
+    const replacementTime =
+      latestReplacementByCode.get(
+        code
+      );
+
+    const effectiveStartTime =
+      replacementTime !== undefined
+        ? Math.max(
+            weekStart.getTime(),
+            replacementTime
+          )
+        : weekStart.getTime();
+
     return (
-      new Date(log.inspectedAt) >=
-      weekStart
+      inspectedTime >=
+      effectiveStartTime
     );
   });
+  
 const weeklyCodes =
   new Set(
     weeklyLogs.map(
@@ -660,6 +757,7 @@ const kumiMonitoring =
     search,
     registryFilter,
     logs,
+    replacementHistory,
   ]);
 
 const filteredHistory =
@@ -997,6 +1095,83 @@ function getExpiryInfo(expiryDate) {
   };
 }
 
+  function mapReplacementHistory(row) {
+  return {
+    replacementId:
+      row.ReplacementID || "",
+
+    code:
+      String(
+        row.Code || ""
+      )
+        .trim()
+        .toUpperCase(),
+
+    replacedAt:
+      row.ReplacedAt || "",
+
+    oldType:
+      row.OldType || "",
+
+    oldSize:
+      row.OldSize || "",
+
+    oldArea:
+      row.OldArea || "",
+
+    oldLocation:
+      row.OldLocation || "",
+
+    oldKumi:
+      row.OldKUMI || "",
+
+    oldResponsible:
+      row.OldResponsible || "",
+
+    oldManufactureDate:
+      row.OldManufactureDate || "",
+
+    oldExpiryDate:
+      row.OldExpiryDate || "",
+
+    oldStatus:
+      row.OldStatus || "",
+
+    oldReplacementStatus:
+      row.OldReplacementStatus || "",
+
+    oldLastResult:
+      row.OldLastResult || "",
+
+    oldLastInspection:
+      row.OldLastInspection || "",
+
+    newType:
+      row.NewType || "",
+
+    newSize:
+      row.NewSize || "",
+
+    newArea:
+      row.NewArea || "",
+
+    newLocation:
+      row.NewLocation || "",
+
+    newKumi:
+      row.NewKUMI || "",
+
+    newResponsible:
+      row.NewResponsible || "",
+
+    newManufactureDate:
+      row.NewManufactureDate || "",
+
+    newExpiryDate:
+      row.NewExpiryDate || "",
+  };
+}
+
 async function loadOnlineData() {
   setLoading(true);
   setSyncMessage("กำลังโหลดข้อมูลออนไลน์...");
@@ -1008,21 +1183,35 @@ async function loadOnlineData() {
     const historyUrl =
       `${API_URL}?action=inspections`;
 
-    const responses = await Promise.all([
-      fetch(masterUrl, {
-        cache: "no-store",
-      }),
+    const replacementHistoryUrl =
+     `${API_URL}?action=replacementHistory`;
 
-      fetch(historyUrl, {
+    const responses =
+  await Promise.all([
+    fetch(masterUrl, {
+      cache: "no-store",
+    }),
+
+    fetch(historyUrl, {
+      cache: "no-store",
+    }),
+
+    fetch(
+      replacementHistoryUrl,
+      {
         cache: "no-store",
-      }),
-    ]);
+      }
+    ),
+  ]);
 
     const masterResponse =
       await responses[0].json();
 
     const historyResponse =
       await responses[1].json();
+
+    const replacementHistoryResponse =
+      await responses[2].json();
 
     if (!masterResponse.success) {
       throw new Error(
@@ -1038,18 +1227,53 @@ async function loadOnlineData() {
       );
     }
 
+if (
+  !replacementHistoryResponse.success
+) {
+  throw new Error(
+    replacementHistoryResponse.message ||
+    "Cannot load replacement history"
+  );
+}
+    
     const onlineItems =
-      masterResponse.data
+  Array.isArray(
+    masterResponse.data
+  )
+    ? masterResponse.data
         .map(mapExtinguisher)
-        .filter((item) => item.code);
+        .filter(
+          (item) => item.code
+        )
+    : [];
 
-    const onlineLogs =
-      historyResponse.data
-        .map(mapInspection);
+const onlineLogs =
+  Array.isArray(
+    historyResponse.data
+  )
+    ? historyResponse.data
+        .map(mapInspection)
+    : [];
+
+    const onlineReplacementHistory =
+  Array.isArray(
+    replacementHistoryResponse.data
+  )
+    ? replacementHistoryResponse
+        .data
+        .map(
+          mapReplacementHistory
+        )
+        .filter(
+          (record) =>
+            record.code &&
+            record.replacedAt
+        )
+    : [];
 
     setItems(onlineItems);
     setLogs(onlineLogs);
-
+    setReplacementHistory(onlineReplacementHistory);
     setSyncMessage(
       `เชื่อมต่อฐานข้อมูลแล้ว ${onlineItems.length} จุด`
     );
@@ -3786,10 +4010,6 @@ useEffect(() => {
                     Replacement
                   </option>
 
-                  <option value="Completed Replacement">
-                    Completed Replacement
-                  </option>
-
                   <option value="No Replacement">
                      No Replacement
                   </option>
@@ -3810,9 +4030,15 @@ useEffect(() => {
   <section className="inspection-page">
     <button
       className="back-button"
-      onClick={() =>
-        setPage("expiry")
-      }
+    onClick={() => {
+  setReplacementItem(
+    null
+  );
+
+  setPage(
+    "expiry"
+  );
+}}
       disabled={saving}
     >
       ← กลับ Expiry Monitoring
